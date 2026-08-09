@@ -1,0 +1,13 @@
+RECALLVAULT PUBLIC TEST MANUFACTURER NOTICE
+
+Issuer: Aster Thermal Test Labs, RecallVault interoperability fixture.
+Product: Aster HomeHeat Mini portable space heater.
+Covered model: HHM-220.
+Covered manufacturing batch: 2026-04-A.
+Hazard: an internal terminal in this exact model and batch can overheat and ignite during normal use.
+Severity: CRITICAL.
+Required action: STOP USING THE PRODUCT IMMEDIATELY and disconnect it from power.
+Eligibility: every verified owner of model HHM-220 from batch 2026-04-A is included in this recall.
+Resolution: the covered unit is eligible for the locked full-refund remedy; no continued-use or notice-only outcome is authorized.
+
+This is a synthetic, public, immutable test record created only to exercise RecallVault's on-chain adjudication lifecycle.

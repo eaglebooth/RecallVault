@@ -1,0 +1,13 @@
+RECALLVAULT BUYER PURCHASE PROOF
+
+Merchant test record: Northstar Appliance Cooperative.
+Order reference: RV-ORDER-2026-0417.
+Purchaser wallet: 0x2da5393d7BBb9A037dc3abB56DbbC5C150fc843f.
+Purchased product: Aster HomeHeat Mini portable space heater.
+Model: HHM-220.
+Manufacturing batch: 2026-04-A.
+Purchase date: 2026-05-02.
+Quantity: one unit.
+Ownership statement: this order assigns the covered unit to the purchaser wallet above, which is the claimant in the RecallVault test lifecycle.
+
+This synthetic immutable record contains no payout instruction; it proves only product identity, batch identity, and claimant ownership.

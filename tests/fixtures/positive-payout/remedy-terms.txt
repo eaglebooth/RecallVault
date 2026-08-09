@@ -1,0 +1,10 @@
+RECALLVAULT LOCKED REMEDY TERMS
+
+Program: Aster HomeHeat Mini critical recall test program.
+Eligible model: HHM-220.
+Eligible batch: 2026-04-A.
+Remedy severity: CRITICAL STOP-USE / FULL REFUND.
+Covered owners must stop using the product. Repair, replacement, partial reimbursement, and notice-only treatment are not the remedy for this batch.
+After the purchase record and manufacturer response confirm the same model, batch, and claimant identity, RecallVault should select the FULL economic band defined by the pool.
+
+This immutable fixture defines the remedy before any buyer claim is reviewed and contains no claimant-controlled payout amount.

@@ -1,0 +1,13 @@
+RECALLVAULT MANUFACTURER ELIGIBILITY RESPONSE
+
+Responder: Aster Thermal Test Labs recall desk.
+Claimant wallet reviewed: 0x2da5393d7BBb9A037dc3abB56DbbC5C150fc843f.
+Purchase record reviewed: RV-ORDER-2026-0417.
+Confirmed product: Aster HomeHeat Mini portable space heater.
+Confirmed model: HHM-220.
+Confirmed manufacturing batch: 2026-04-A.
+Eligibility result: MATCH. The claimant owns a unit covered by the critical recall notice.
+Required resolution: STOP USE and FULL REFUND under the remedy terms locked before the claim.
+Conflict check: no model mismatch, batch mismatch, ownership ambiguity, repair-only instruction, or notice-only limitation was found.
+
+This is a synthetic public response for an end-to-end RecallVault test; it confirms eligibility but does not choose or calculate an on-chain payout amount.

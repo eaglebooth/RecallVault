@@ -1,0 +1,4 @@
+export type VaultState = { pool_count: string; claim_count: string; total_received: string; total_reserved: string; total_paid: string; total_refunded: string };
+export type Pool = { id: string; owner: string; product: string; model_rule: string; notice_url: string; notice_digest: string; remedy_url: string; remedy_digest: string; full_payout: string; partial_payout: string; available: string; reserved: string; paid: string; status: string };
+export type Claim = { id: string; pool_id: string; buyer: string; model: string; serial_digest: string; purchase_url: string; purchase_digest: string; response_url: string; response_digest: string; status: string; decision: string; model_match: string; severity: string; reason: string; reserved: string };
+export const shortAddress = (value: string) => value ? `${value.slice(0, 6)}...${value.slice(-4)}` : "";
