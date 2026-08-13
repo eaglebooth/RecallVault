@@ -3,6 +3,7 @@
 from genlayer import *
 import typing
 import json
+import hashlib
 
 
 @gl.evm.contract_interface
@@ -47,6 +48,8 @@ class RecallVault(gl.Contract):
     claim_reason: TreeMap[u256, str]
     claim_reserved: TreeMap[u256, u256]
     claim_replacement_used: TreeMap[u256, u256]
+    serial_claim_index: TreeMap[str, u256]
+    purchase_claim_index: TreeMap[str, u256]
 
     total_received: u256
     total_reserved: u256
@@ -92,6 +95,9 @@ class RecallVault(gl.Contract):
         except Exception:
             return False
 
+    def _sha256_digest(self, body: typing.Any) -> str:
+        return "sha256:" + hashlib.sha256(body).hexdigest()
+
     def _parse_verdict(self, result: typing.Any) -> typing.Any:
         if isinstance(result, str):
             try:
@@ -111,8 +117,23 @@ class RecallVault(gl.Contract):
             return None
         if severity not in ("CRITICAL", "REPAIR", "NOTICE_ONLY", "UNVERIFIED"):
             return None
+        if not self._consistent_verdict(decision, model_match, severity):
+            return None
         reason = str(data.get("reason", "No evidence-based reason returned."))[:800]
         return (decision, model_match, severity, reason)
+
+    def _consistent_verdict(self, decision: str, model_match: str, severity: str) -> bool:
+        if decision == "FULL":
+            return model_match == "MATCH" and severity == "CRITICAL"
+        if decision == "PARTIAL":
+            return model_match == "MATCH" and severity == "REPAIR"
+        if decision == "ZERO":
+            return model_match == "NO_MATCH" or (
+                model_match == "MATCH" and severity == "NOTICE_ONLY"
+            )
+        if decision == "MORE_EVIDENCE":
+            return model_match == "UNVERIFIED" or severity == "UNVERIFIED"
+        return False
 
     @gl.public.write.payable
     def open_pool(
@@ -197,6 +218,12 @@ class RecallVault(gl.Contract):
             raise gl.vm.UserError("IMMUTABLE_PURCHASE_PROOF_REQUIRED")
         if not self._valid_digest(purchase_digest):
             raise gl.vm.UserError("INVALID_PURCHASE_DIGEST")
+        serial_commitment = serial_digest.lower()
+        purchase_commitment = purchase_digest.lower()
+        if self.serial_claim_index.get(serial_commitment, u256(0)) != u256(0):
+            raise gl.vm.UserError("SERIAL_ALREADY_CLAIMED")
+        if self.purchase_claim_index.get(purchase_commitment, u256(0)) != u256(0):
+            raise gl.vm.UserError("PURCHASE_PROOF_ALREADY_USED")
         reserve = self.pool_full_payout[pool_id]
         available = self.pool_available[pool_id]
         if reserve > available:
@@ -207,9 +234,9 @@ class RecallVault(gl.Contract):
         self.claim_pool[claim_id] = pool_id
         self.claim_buyer[claim_id] = buyer
         self.claim_model[claim_id] = model
-        self.claim_serial_digest[claim_id] = serial_digest.lower()
+        self.claim_serial_digest[claim_id] = serial_commitment
         self.claim_purchase_url[claim_id] = purchase_url
-        self.claim_purchase_digest[claim_id] = purchase_digest.lower()
+        self.claim_purchase_digest[claim_id] = purchase_commitment
         self.claim_response_url[claim_id] = ""
         self.claim_response_digest[claim_id] = ""
         self.claim_status[claim_id] = "AWAITING_RESPONSE"
@@ -222,6 +249,8 @@ class RecallVault(gl.Contract):
         self.pool_available[pool_id] = available - reserve
         self.pool_reserved[pool_id] = self.pool_reserved[pool_id] + reserve
         self.total_reserved = self.total_reserved + reserve
+        self.serial_claim_index[serial_commitment] = claim_id + u256(1)
+        self.purchase_claim_index[purchase_commitment] = claim_id + u256(1)
         self.claim_count = claim_id + u256(1)
         return claim_id
 
@@ -263,8 +292,12 @@ class RecallVault(gl.Contract):
             raise gl.vm.UserError("IMMUTABLE_PURCHASE_PROOF_REQUIRED")
         if not self._valid_digest(purchase_digest):
             raise gl.vm.UserError("INVALID_PURCHASE_DIGEST")
+        purchase_commitment = purchase_digest.lower()
+        if self.purchase_claim_index.get(purchase_commitment, u256(0)) != u256(0):
+            raise gl.vm.UserError("PURCHASE_PROOF_ALREADY_USED")
         self.claim_purchase_url[claim_id] = purchase_url
-        self.claim_purchase_digest[claim_id] = purchase_digest.lower()
+        self.claim_purchase_digest[claim_id] = purchase_commitment
+        self.purchase_claim_index[purchase_commitment] = claim_id + u256(1)
         self.claim_replacement_used[claim_id] = u256(1)
         self.claim_status[claim_id] = "READY_FOR_REVIEW"
         self.claim_reason[claim_id] = "One replacement proof locked; review may resume."
@@ -313,19 +346,32 @@ class RecallVault(gl.Contract):
         response_digest = self.claim_response_digest[claim_id]
 
         def evaluate() -> str:
-            def render_source(url: str, label: str) -> str:
+            def render_source(url: str, label: str, expected_digest: str) -> str:
                 try:
-                    content = gl.nondet.web.render(url, mode="text").strip()
+                    response = gl.nondet.web.get(url)
+                    body = response.body
+                    content = body.decode("utf-8")
                     if len(content) < 80:
                         return label + "_UNAVAILABLE"
-                    return content[:2200]
+                    actual_digest = self._sha256_digest(body)
+                    if actual_digest.lower() != expected_digest.lower():
+                        return label + "_DIGEST_MISMATCH actual=" + actual_digest
+                    return label + "_VERIFIED_DIGEST=" + actual_digest + "\n" + content[:2200]
                 except Exception:
                     return label + "_UNAVAILABLE"
 
-            notice = render_source(notice_url, "NOTICE")
-            remedy = render_source(remedy_url, "REMEDY")
-            purchase = render_source(purchase_url, "PURCHASE")
-            response = render_source(response_url, "RESPONSE")
+            notice = render_source(notice_url, "NOTICE", notice_digest)
+            remedy = render_source(remedy_url, "REMEDY", remedy_digest)
+            purchase = render_source(purchase_url, "PURCHASE", purchase_digest)
+            response = render_source(response_url, "RESPONSE", response_digest)
+            sources = notice + remedy + purchase + response
+            if "_DIGEST_MISMATCH" in sources or "_UNAVAILABLE" in sources:
+                return json.dumps({
+                    "decision": "MORE_EVIDENCE",
+                    "model_match": "UNVERIFIED",
+                    "reason": "At least one fetched source was unavailable or failed its committed SHA-256 digest check.",
+                    "severity": "UNVERIFIED",
+                }, sort_keys=True, separators=(",", ":"))
             prompt = f"""You are the independent GenLayer product-recall jury.
 Real escrowed GEN depends on this ruling. Do not infer missing identifiers.
 
@@ -355,8 +401,9 @@ the proof belongs to the claimant, and the remedy severity supports a fixed band
 Choose FULL only for a critical stop-use/refund remedy with a verified match.
 Choose PARTIAL for a verified repair/replacement remedy.
 Choose ZERO only for a clear model/batch mismatch or ineligible notice-only event.
-Choose MORE_EVIDENCE if any source ends in _UNAVAILABLE, identity is ambiguous, or
-the sources materially conflict. Do not invent serial numbers or payout amounts.
+Choose MORE_EVIDENCE if identity is ambiguous or the verified sources materially
+conflict. Every source below has already passed its committed SHA-256 digest check.
+Do not invent serial numbers or payout amounts.
 
 Respond with ONLY:
 {{"decision":"FULL|PARTIAL|ZERO|MORE_EVIDENCE","model_match":"MATCH|NO_MATCH|UNVERIFIED","severity":"CRITICAL|REPAIR|NOTICE_ONLY|UNVERIFIED","reason":"source-grounded reason under 650 chars"}}"""
@@ -419,6 +466,12 @@ A paying and non-paying result are never equivalent. Reason wording may differ."
             raise gl.vm.UserError("RESERVE_INVARIANT_BROKEN")
 
         decision = self.claim_decision[claim_id]
+        if not self._consistent_verdict(
+            decision,
+            self.claim_match[claim_id],
+            self.claim_severity[claim_id],
+        ):
+            raise gl.vm.UserError("INCONSISTENT_VERDICT")
         payout = u256(0)
         terminal = ""
         if decision == "FULL":

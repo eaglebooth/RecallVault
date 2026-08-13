@@ -17,7 +17,7 @@ type RuntimeClient = {
   getTransaction: (args: { hash: `0x${string}` }) => Promise<Record<string, unknown>>;
 };
 export type ContractResult = { success: boolean; pending?: boolean; data?: unknown; hash?: string; status?: string; error?: string };
-const STORAGE_KEY = "recallvault.contract";
+const STORAGE_KEY = "recallvault.contract.v2";
 export function configuredAddress() { if (typeof window !== "undefined") return window.localStorage.getItem(STORAGE_KEY) || process.env.NEXT_PUBLIC_CONTRACT_ADDRESS || ""; return process.env.NEXT_PUBLIC_CONTRACT_ADDRESS || ""; }
 export function setConfiguredAddress(value: string) { window.localStorage.setItem(STORAGE_KEY, value); }
 export function restoreConfiguredAddress() { window.localStorage.removeItem(STORAGE_KEY); }
